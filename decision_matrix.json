@@ -1,0 +1,74 @@
+{
+  "scenarios": [
+    {
+      "name": "opponent_front",
+      "sensors": {
+        "left": 0,
+        "right": 0,
+        "front": 1,
+        "back": 0
+      },
+      "action": "attack",
+      "motors": {
+        "left": 255,
+        "right": 255
+      }
+    },
+    {
+      "name": "opponent_left",
+      "sensors": {
+        "left": 1,
+        "right": 0,
+        "front": 0,
+        "back": 0
+      },
+      "action": "turn_left",
+      "motors": {
+        "left": 128,
+        "right": -128
+      }
+    },
+    {
+      "name": "opponent_right",
+      "sensors": {
+        "left": 0,
+        "right": 1,
+        "front": 0,
+        "back": 0
+      },
+      "action": "turn_right",
+      "motors": {
+        "left": -128,
+        "right": 128
+      }
+    },
+    {
+      "name": "opponent_behind",
+      "sensors": {
+        "left": 0,
+        "right": 0,
+        "front": 0,
+        "back": 1
+      },
+      "action": "retreat",
+      "motors": {
+        "left": -200,
+        "right": -200
+      }
+    },
+    {
+      "name": "no_opponent",
+      "sensors": {
+        "left": 0,
+        "right": 0,
+        "front": 0,
+        "back": 0
+      },
+      "action": "search",
+      "motors": {
+        "left": 150,
+        "right": -150
+      }
+    }
+  ]
+}
