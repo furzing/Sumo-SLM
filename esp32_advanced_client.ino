@@ -1,6 +1,6 @@
 /*
  * ESP32 Advanced Sumo Robot Client
- * Handles 8 IR sensors, 4 edge sensors, 4 motors, and IMU
+ * Handles 5 IR sensors, 4 edge sensors, 4 motors, and IMU
  * Communicates with cloud-based TinyLama AI server
  */
 

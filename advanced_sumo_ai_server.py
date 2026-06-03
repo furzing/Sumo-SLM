@@ -74,28 +74,25 @@ class AdvancedSumoAI:
         }
     
     def _load_sensor_config(self):
-        """Load sensor configuration for 8 IR + 4 edge + IMU"""
+        """Load sensor configuration for 5 IR + 4 edge + IMU"""
         return {
             "ir_sensors": {
-                "count": 8,
+                "count": 5,
                 "positions": [
-                    {"name": "front_left", "angle": 45, "range": 30},
                     {"name": "front", "angle": 0, "range": 50},
-                    {"name": "front_right", "angle": -45, "range": 30},
                     {"name": "left", "angle": 90, "range": 40},
                     {"name": "right", "angle": -90, "range": 40},
-                    {"name": "back_left", "angle": 135, "range": 30},
                     {"name": "back", "angle": 180, "range": 40},
-                    {"name": "back_right", "angle": -135, "range": 30}
+                    {"name": "front_left", "angle": 45, "range": 45}
                 ]
             },
             "edge_sensors": {
                 "count": 4,
                 "positions": [
-                    {"name": "front_edge", "position": "front"},
-                    {"name": "back_edge", "position": "back"},
-                    {"name": "left_edge", "position": "left"},
-                    {"name": "right_edge", "position": "right"}
+                    {"name": "front_left_corner", "position": "front_left"},
+                    {"name": "front_right_corner", "position": "front_right"},
+                    {"name": "back_left_corner", "position": "back_left"},
+                    {"name": "back_right_corner", "position": "back_right"}
                 ]
             },
             "imu": {
@@ -181,33 +178,38 @@ class AdvancedSumoAI:
             "strategic_opportunity": None
         }
         
-        # Analyze IR sensors for opponent detection
-        ir_readings = sensor_data.get('ir_sensors', [0] * 8)
+        # Analyze IR sensors for opponent detection (digital: 1.0 = opponent, 0.0 = clear)
+        ir_readings = sensor_data.get('ir_sensors', [0] * 5)
         max_ir = max(ir_readings)
         
-        if max_ir > 0.3:  # Threshold for opponent detection
+        if max_ir > 0.0:  # Digital threshold - any 1.0 means opponent detected
             analysis["opponent_detected"] = True
             max_index = ir_readings.index(max_ir)
             analysis["opponent_direction"] = self.sensor_config["ir_sensors"]["positions"][max_index]["name"]
             analysis["opponent_distance"] = max_ir
             analysis["opponent_angle"] = self.sensor_config["ir_sensors"]["positions"][max_index]["angle"]
             
-            # Determine threat level
-            if max_ir > 0.8:
-                analysis["threat_level"] = "high"
-            elif max_ir > 0.5:
-                analysis["threat_level"] = "medium"
+            # Determine threat level (digital sensors)
+            if max_ir == 1.0:
+                analysis["threat_level"] = "high"  # Digital sensor detected opponent
             else:
                 analysis["threat_level"] = "low"
         
-        # Analyze edge sensors
+        # Analyze edge sensors (analog: >0.7 = white/danger, <0.7 = black/safe)
         edge_readings = sensor_data.get('edge_sensors', [0] * 4)
-        # Edge sensors should be 1 when edge is detected, 0 when safe
         logger.info(f"Edge sensor analysis: readings={edge_readings}")
-        if any(reading > 0 for reading in edge_readings):
+        if any(reading > 0.7 for reading in edge_readings):
             analysis["edge_detected"] = True
             edge_index = edge_readings.index(max(edge_readings))
-            analysis["edge_direction"] = self.sensor_config["edge_sensors"]["positions"][edge_index]["name"]
+            edge_name = self.sensor_config["edge_sensors"]["positions"][edge_index]["name"]
+            # Map edge sensor names to direction names (corner-based)
+            edge_direction_map = {
+                "front_left_corner": "front_left",
+                "front_right_corner": "front_right", 
+                "back_left_corner": "back_left",
+                "back_right_corner": "back_right"
+            }
+            analysis["edge_direction"] = edge_direction_map.get(edge_name, edge_name)
             logger.info(f"Edge detected: {analysis['edge_direction']}")
         else:
             analysis["edge_detected"] = False
@@ -339,53 +341,42 @@ STRATEGY:"""
         logger.info(f"Strategic opportunity: {analysis.get('strategic_opportunity', 'unknown')}")
         
         # Priority-based decision logic using sensor analysis
-        if analysis["edge_detected"] and analysis["edge_direction"]:
-            # Edge detected - emergency retreat
-            decision = self._calculate_emergency_retreat(analysis)
-            logger.info("Decision: EMERGENCY_RETREAT (edge detected)")
-            
-        elif analysis["robot_stability"] == "unstable":
-            # Robot spinning - stabilize
+        # CRITICAL: Stability takes priority over everything else
+        if analysis["robot_stability"] == "unstable":
+            # Robot spinning - stabilize FIRST (highest priority)
             decision = {
                 "strategy": "stabilize",
-                "motors": {"front_left": 0, "front_right": 0, "back_left": 0, "back_right": 0},
+                "motors": {"left": 0, "right": 0},  # 4 motors - 2 pairs
                 "confidence": 0.9,
-                "reasoning": "robot unstable, stabilizing",
+                "reasoning": "robot unstable, stabilizing first",
                 "priority": "stability"
             }
-            logger.info("Decision: STABILIZE (robot spinning)")
+            logger.info("Decision: STABILIZE (robot spinning - highest priority)")
             
         elif analysis.get("edge_danger", False):
-            # Edge danger - opponent behind + edge
+            # Edge danger - opponent behind + edge (higher priority than simple edge detection)
             decision = self._calculate_edge_avoidance(analysis)
             logger.info("Decision: EDGE_AVOIDANCE (opponent behind + edge)")
             
-        elif analysis["opponent_detected"] and analysis["opponent_direction"] in ["back", "back_left", "back_right"]:
-            # Opponent behind - counter attack
-            decision = {
-                "strategy": "counter_attack",
-                "motors": {"front_left": 200, "front_right": 200, "back_left": 180, "back_right": 180},
-                "confidence": 0.8,
-                "reasoning": "opponent behind - counter attack",
-                "priority": "defend_and_counter"
-            }
+        elif analysis["edge_detected"] and analysis["edge_direction"]:
+            # Edge detected - emergency retreat (only if stable)
+            decision = self._calculate_emergency_retreat(analysis)
+            logger.info("Decision: EMERGENCY_RETREAT (edge detected)")
+            
+        elif analysis["opponent_detected"] and analysis["opponent_direction"] in ["back_center"]:
+            # Opponent behind - sharp counter attack
+            decision = self._calculate_counter_attack(analysis)
             logger.info("Decision: COUNTER_ATTACK (opponent behind)")
             
         elif analysis.get("being_pushed", False) or analysis.get("opponent_strength") == "stronger":
-            # Being pushed back - tactical positioning
-            decision = self._calculate_tactical_positioning(analysis)
-            logger.info("Decision: TACTICAL_POSITIONING (being pushed back)")
+            # Being pushed back - smart positioning against stronger opponent
+            decision = self._calculate_smart_positioning(analysis)
+            logger.info("Decision: TACTICAL_POSITIONING (smart positioning against stronger opponent)")
             
         elif analysis["opponent_detected"] and analysis["threat_level"] == "high":
-            # Close opponent - aggressive attack
-            decision = {
-                "strategy": "aggressive_attack",
-                "motors": {"front_left": 255, "front_right": 255, "back_left": 255, "back_right": 255},
-                "confidence": 0.9,
-                "reasoning": "aggressive attack on close opponent",
-                "priority": "push_opponent_out"
-            }
-            logger.info("Decision: AGGRESSIVE_ATTACK (close opponent)")
+            # Close opponent - smart directional attack
+            decision = self._calculate_smart_attack(analysis)
+            logger.info("Decision: SMART_ATTACK (close opponent with directional adjustment)")
             
         elif analysis["opponent_detected"]:
             # Medium distance opponent - tactical positioning
@@ -396,7 +387,7 @@ STRATEGY:"""
             # No opponent - search pattern
             decision = {
                 "strategy": "search_pattern",
-                "motors": {"front_left": 150, "front_right": -150, "back_left": 150, "back_right": -150},
+                "motors": {"left": 150, "right": -150},  # 4 motors - 2 pairs
                 "confidence": 0.8,
                 "reasoning": "searching for opponent",
                 "priority": "find_opponent"
@@ -434,7 +425,7 @@ STRATEGY:"""
         if analysis["robot_stability"] == "unstable":
             return {
                 "strategy": "stabilize",
-                "motors": {"front_left": 0, "front_right": 0, "back_left": 0, "back_right": 0},
+                "motors": {"left": 0, "right": 0},  # 4 motors - 2 pairs
                 "confidence": 0.8,
                 "reasoning": "fallback: robot unstable, stabilizing",
                 "priority": "stability"
@@ -445,7 +436,7 @@ STRATEGY:"""
             if analysis["threat_level"] == "high":
                 return {
                     "strategy": "aggressive_attack",
-                    "motors": {"front_left": 255, "front_right": 255, "back_left": 255, "back_right": 255},
+                    "motors": {"left": 255, "right": 255},  # 4 motors - 2 pairs
                     "confidence": 0.8,
                     "reasoning": "fallback: high threat opponent, attacking",
                     "priority": "push_opponent_out"
@@ -462,7 +453,7 @@ STRATEGY:"""
         # Priority 4: No opponent
         return {
             "strategy": "search_pattern",
-            "motors": {"front_left": 150, "front_right": -150, "back_left": 150, "back_right": -150},
+            "motors": {"left": 150, "right": -150},  # 4 motors - 2 pairs,
             "confidence": 0.6,
             "reasoning": "fallback: no opponent, searching",
             "priority": "find_opponent"
@@ -476,7 +467,7 @@ STRATEGY:"""
         if -45 <= opponent_angle <= 45:  # Opponent in front
             return {
                 "strategy": "tactical_positioning",
-                "motors": {"front_left": 200, "front_right": 200, "back_left": 200, "back_right": 200},
+                "motors": {"left": 200, "right": 200},  # 4 motors - 2 pairs
                 "confidence": 0.8,
                 "reasoning": "positioning for front attack",
                 "priority": "optimal_positioning"
@@ -484,7 +475,7 @@ STRATEGY:"""
         elif 45 < opponent_angle <= 135:  # Opponent on left
             return {
                 "strategy": "tactical_positioning",
-                "motors": {"front_left": 150, "front_right": -150, "back_left": -150, "back_right": 150},
+                "motors": {"left": 150, "right": -150},  # 4 motors - 2 pairs,
                 "confidence": 0.8,
                 "reasoning": "turning to face left opponent",
                 "priority": "optimal_positioning"
@@ -492,7 +483,7 @@ STRATEGY:"""
         elif -135 <= opponent_angle < -45:  # Opponent on right
             return {
                 "strategy": "tactical_positioning",
-                "motors": {"front_left": -150, "front_right": 150, "back_left": 150, "back_right": -150},
+                "motors": {"left": -150, "right": 150},  # 4 motors - 2 pairs,
                 "confidence": 0.8,
                 "reasoning": "turning to face right opponent",
                 "priority": "optimal_positioning"
@@ -500,7 +491,7 @@ STRATEGY:"""
         else:  # Opponent behind
             return {
                 "strategy": "tactical_positioning",
-                "motors": {"front_left": -200, "front_right": -200, "back_left": -200, "back_right": -200},
+                "motors": {"left": -200, "right": -200},  # 4 motors - 2 pairs,
                 "confidence": 0.7,
                 "reasoning": "repositioning for rear opponent",
                 "priority": "optimal_positioning"
@@ -522,50 +513,250 @@ STRATEGY:"""
             return {"front_left": 100, "front_right": 100, "back_left": 100, "back_right": 100}
     
     def _calculate_emergency_retreat(self, analysis):
-        """Calculate emergency retreat from edges"""
+        """Calculate emergency retreat from corner edges"""
         edge_direction = analysis.get("edge_direction")
         
-        if edge_direction == "front_edge":
+        if edge_direction == "front_left":
+            # Front-left corner - backward with right turn
             return {
                 "strategy": "emergency_retreat",
-                "motors": {"front_left": -255, "front_right": -255, "back_left": -255, "back_right": -255},
+                "motors": {"left": -200, "right": -255},  # 4 motors - 2 pairs
                 "confidence": 0.9,
-                "reasoning": "emergency retreat from front edge",
+                "reasoning": "emergency retreat from front-left corner",
                 "priority": "avoid_elimination"
             }
-        elif edge_direction == "back_edge":
+        elif edge_direction == "front_right":
+            # Front-right corner - backward with left turn
             return {
                 "strategy": "emergency_retreat",
-                "motors": {"front_left": 255, "front_right": 255, "back_left": 255, "back_right": 255},
+                "motors": {"left": -255, "right": -200},  # 4 motors - 2 pairs
                 "confidence": 0.9,
-                "reasoning": "emergency retreat from back edge",
+                "reasoning": "emergency retreat from front-right corner",
                 "priority": "avoid_elimination"
             }
-        elif edge_direction == "left_edge":
+        elif edge_direction == "back_left":
+            # Back-left corner - forward with right turn
             return {
                 "strategy": "emergency_retreat",
-                "motors": {"front_left": 255, "front_right": -255, "back_left": 255, "back_right": -255},
+                "motors": {"left": 255, "right": 200},  # 4 motors - 2 pairs
                 "confidence": 0.9,
-                "reasoning": "emergency retreat from left edge",
+                "reasoning": "emergency retreat from back-left corner",
                 "priority": "avoid_elimination"
             }
-        elif edge_direction == "right_edge":
+        elif edge_direction == "back_right":
+            # Back-right corner - forward with left turn
             return {
                 "strategy": "emergency_retreat",
-                "motors": {"front_left": -255, "front_right": 255, "back_left": -255, "back_right": 255},
+                "motors": {"left": 200, "right": 255},  # 4 motors - 2 pairs
                 "confidence": 0.9,
-                "reasoning": "emergency retreat from right edge",
+                "reasoning": "emergency retreat from back-right corner",
                 "priority": "avoid_elimination"
             }
         else:
             return {
                 "strategy": "emergency_retreat",
-                "motors": {"front_left": 0, "front_right": 0, "back_left": 0, "back_right": 0},
+                "motors": {"left": 0, "right": 0},  # 4 motors - 2 pairs
                 "confidence": 0.5,
                 "reasoning": "stopping for safety",
                 "priority": "safety"
             }
     
+    def _calculate_counter_attack(self, analysis):
+        """Calculate sharp counter attack when opponent is behind"""
+        opponent_direction = analysis.get("opponent_direction")
+        being_pushed = analysis.get("being_pushed", False)
+        
+        # Sharp counter attack with tactical positioning
+        if opponent_direction == "back_center":
+            # Opponent directly behind - sharp forward attack
+            return {
+                "strategy": "counter_attack",
+                "motors": {"left": 255, "right": 255},  # 4 motors - 2 pairs,
+                "confidence": 0.9,
+                "reasoning": "sharp counter attack - opponent directly behind",
+                "priority": "defend_and_counter"
+            }
+        elif opponent_direction == "left_side":
+            # Opponent on left side - turn right while attacking
+            return {
+                "strategy": "counter_attack",
+                "motors": {"left": 255, "right": 200},  # 4 motors - 2 pairs,
+                "confidence": 0.8,
+                "reasoning": "sharp counter attack with right turn - opponent on left",
+                "priority": "defend_and_counter"
+            }
+        elif opponent_direction == "right_side":
+            # Opponent on right side - turn left while attacking
+            return {
+                "strategy": "counter_attack",
+                "motors": {"left": 200, "right": 255},  # 4 motors - 2 pairs,
+                "confidence": 0.8,
+                "reasoning": "sharp counter attack with left turn - opponent on right",
+                "priority": "defend_and_counter"
+            }
+        else:
+            # Default sharp counter attack
+            return {
+                "strategy": "counter_attack",
+                "motors": {"left": 240, "right": 240},  # 4 motors - 2 pairs,
+                "confidence": 0.7,
+                "reasoning": "sharp counter attack - opponent behind",
+                "priority": "defend_and_counter"
+            }
+
+    def _calculate_edge_avoidance(self, analysis):
+        """Calculate sharp edge avoidance when opponent is behind and edge is nearby"""
+        edge_direction = analysis.get("edge_direction")
+        opponent_direction = analysis.get("opponent_direction")
+        being_pushed = analysis.get("being_pushed", False)
+
+        # Sharp turns based on corner edge direction and push status
+        if edge_direction == "front_left":
+            # Front-left corner - sharp backward with right turn
+            return {
+                "strategy": "edge_avoidance",
+                "motors": {"left": -200, "right": -255},  # 4 motors - 2 pairs
+                "confidence": 0.9,
+                "reasoning": "sharp retreat from front-left corner, turning right",
+                "priority": "avoid_edge"
+            }
+        elif edge_direction == "front_right":
+            # Front-right corner - sharp backward with left turn
+            return {
+                "strategy": "edge_avoidance",
+                "motors": {"left": -255, "right": -200},  # 4 motors - 2 pairs
+                "confidence": 0.9,
+                "reasoning": "sharp retreat from front-right corner, turning left",
+                "priority": "avoid_edge"
+            }
+        elif edge_direction == "back_left":
+            # Back-left corner - sharp forward with right turn
+            return {
+                "strategy": "edge_avoidance",
+                "motors": {"left": 255, "right": 200},  # 4 motors - 2 pairs
+                "confidence": 0.9,
+                "reasoning": "sharp forward from back-left corner, turning right",
+                "priority": "avoid_edge"
+            }
+        elif edge_direction == "back_right":
+            # Back-right corner - sharp forward with left turn
+            return {
+                "strategy": "edge_avoidance",
+                "motors": {"left": 200, "right": 255},  # 4 motors - 2 pairs
+                "confidence": 0.9,
+                "reasoning": "sharp forward from back-right corner, turning left",
+                "priority": "avoid_edge"
+            }
+        else:
+            # Default - stop for safety
+            return {
+                "strategy": "edge_avoidance",
+                "motors": {"left": 0, "right": 0},  # 4 motors - 2 pairs
+                "confidence": 0.5,
+                "reasoning": "stopping for safety - edge detected",
+                "priority": "safety"
+            }
+
+    def _calculate_smart_attack(self, analysis):
+        """Calculate smart directional attack based on opponent position"""
+        opponent_direction = analysis.get("opponent_direction")
+        ir_readings = analysis.get("ir_sensors", [0] * 5)
+        
+        # Get the strongest IR reading to determine exact position
+        max_ir = max(ir_readings)
+        max_index = ir_readings.index(max_ir)
+        
+        if max_index == 0:  # front_center_left
+            # Opponent slightly left - attack with slight right turn
+            return {
+                "strategy": "aggressive_attack",
+                "motors": {"left": 255, "right": 240},  # 4 motors - 2 pairs,
+                "confidence": 0.9,
+                "reasoning": "smart attack with slight right turn - opponent front left",
+                "priority": "push_opponent_out"
+            }
+        elif max_index == 1:  # front_center_right
+            # Opponent slightly right - attack with slight left turn
+            return {
+                "strategy": "aggressive_attack",
+                "motors": {"left": 240, "right": 255},  # 4 motors - 2 pairs,
+                "confidence": 0.9,
+                "reasoning": "smart attack with slight left turn - opponent front right",
+                "priority": "push_opponent_out"
+            }
+        elif max_index == 2:  # left_side
+            # Opponent on left - sharp right turn while attacking
+            return {
+                "strategy": "aggressive_attack",
+                "motors": {"left": 255, "right": 200},  # 4 motors - 2 pairs,
+                "confidence": 0.9,
+                "reasoning": "smart attack with right turn - opponent on left",
+                "priority": "push_opponent_out"
+            }
+        elif max_index == 3:  # right_side
+            # Opponent on right - sharp left turn while attacking
+            return {
+                "strategy": "aggressive_attack",
+                "motors": {"left": 200, "right": 255},  # 4 motors - 2 pairs,
+                "confidence": 0.9,
+                "reasoning": "smart attack with left turn - opponent on right",
+                "priority": "push_opponent_out"
+            }
+        else:
+            # Default aggressive attack
+            return {
+                "strategy": "aggressive_attack",
+                "motors": {"left": 255, "right": 255},  # 4 motors - 2 pairs
+                "confidence": 0.9,
+                "reasoning": "aggressive attack on close opponent",
+                "priority": "push_opponent_out"
+            }
+
+    def _calculate_smart_positioning(self, analysis):
+        """Calculate smart positioning against stronger opponents"""
+        opponent_direction = analysis.get("opponent_direction")
+        opponent_angle = analysis.get("opponent_angle", 0)
+        being_pushed = analysis.get("being_pushed", False)
+        
+        # Smart positioning to get behind stronger opponent
+        if being_pushed:
+            # Being pushed - turn away and get behind opponent
+            if -45 <= opponent_angle <= 45:  # Opponent in front
+                return {
+                    "strategy": "tactical_positioning",
+                    "motors": {"left": -180, "right": 180},  # 4 motors - 2 pairs,
+                    "confidence": 0.8,
+                    "reasoning": "being pushed by stronger opponent - sharp turn to get behind",
+                    "priority": "avoid_head_to_head"
+                }
+            elif 45 < opponent_angle <= 135:  # Opponent on left
+                return {
+                    "strategy": "tactical_positioning",
+                    "motors": {"left": 200, "right": -200},  # 4 motors - 2 pairs,
+                    "confidence": 0.8,
+                    "reasoning": "stronger opponent on left - sharp right turn to get behind",
+                    "priority": "avoid_head_to_head"
+                }
+            elif -135 <= opponent_angle < -45:  # Opponent on right
+                return {
+                    "strategy": "tactical_positioning",
+                    "motors": {"left": -200, "right": 200},  # 4 motors - 2 pairs,
+                    "confidence": 0.8,
+                    "reasoning": "stronger opponent on right - sharp left turn to get behind",
+                    "priority": "avoid_head_to_head"
+                }
+            else:  # Opponent behind
+                return {
+                    "strategy": "tactical_positioning",
+                    "motors": {"left": 200, "right": -200},  # 4 motors - 2 pairs,
+                    "confidence": 0.8,
+                    "reasoning": "stronger opponent behind - sharp turn to face them",
+                    "priority": "avoid_head_to_head"
+                }
+        else:
+            # Not being pushed - normal tactical positioning
+            return self._calculate_tactical_positioning(analysis)
+
     def _determine_competition_phase(self, sensor_data):
         """Determine current phase of the competition"""
         match_time = sensor_data.get('match_time', 0)
