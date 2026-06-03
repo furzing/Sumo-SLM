@@ -1,0 +1,1 @@
+An efficient small language model TINYLAMA on edge, effcienct small model for decision making for the sumo robot based on sensors reading, all on edge, one a little xmotion with a lil arduino chip onboard
