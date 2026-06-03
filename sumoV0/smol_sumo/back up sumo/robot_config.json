@@ -1,0 +1,36 @@
+{
+  "model_info": {
+    "name": "TinyLama-15M",
+    "optimized_for": "ESP32-WROOM-32UE",
+    "decision_engine": "rule_based",
+    "latency_target": "100ms"
+  },
+  "hardware": {
+    "esp32_model": "WROOM-32UE",
+    "ram": "520KB",
+    "flash": "4MB",
+    "xmotion_controller": "Mega V2"
+  },
+  "sensors": {
+    "left": {
+      "pin": 34,
+      "type": "digital"
+    },
+    "right": {
+      "pin": 35,
+      "type": "digital"
+    },
+    "front": {
+      "pin": 32,
+      "type": "digital"
+    },
+    "back": {
+      "pin": 33,
+      "type": "digital"
+    },
+    "gyro": {
+      "pin": 36,
+      "type": "analog"
+    }
+  }
+}

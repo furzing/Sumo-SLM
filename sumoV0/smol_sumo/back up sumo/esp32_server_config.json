@@ -1,0 +1,6 @@
+{
+  "server_url": "http://192.168.2.62:5000",
+  "decision_endpoint": "/decision",
+  "health_endpoint": "/health",
+  "port": 5000
+}
