@@ -1,0 +1,46 @@
+{
+  "status": "Concept specification: not trained from recorded hardware data and not deployable",
+  "model_name": "XumoTacticSelector",
+  "model_type": "int8_multiclass_classifier_specification",
+  "input_order": [
+    "ir_hard_left",
+    "ir_front_left",
+    "ir_front_middle",
+    "ir_front_right",
+    "ir_hard_right",
+    "line_front",
+    "line_rear_left",
+    "line_rear_right",
+    "last_seen_encoded",
+    "contact_ms_normalized"
+  ],
+  "output_labels": [
+    "SEARCH_LEFT",
+    "SEARCH_RIGHT",
+    "TURN_LEFT",
+    "TURN_RIGHT",
+    "CURVE_LEFT",
+    "CURVE_RIGHT",
+    "ATTACK_LEFT",
+    "ATTACK_RIGHT",
+    "ATTACK",
+    "BREAK_LEFT",
+    "BREAK_RIGHT"
+  ],
+  "quantization": {
+    "input_dtype": "int8",
+    "input_scale": 0.0078125,
+    "input_zero_point": -128,
+    "weight_dtype": "int8"
+  },
+  "layers": [
+    {"type": "dense", "inputs": 10, "outputs": 12, "activation": "relu"},
+    {"type": "dense", "inputs": 12, "outputs": 11, "activation": "softmax"}
+  ],
+  "estimated_parameters": 275,
+  "safety_contract": {
+    "model_may_select": "opponent tactics only",
+    "model_may_not_override": ["line-edge escape", "start/stop", "motor limits"],
+    "fallback": "current deterministic IR policy"
+  }
+}

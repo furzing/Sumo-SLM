@@ -1,0 +1,419 @@
+{
+  "status": "Concept model trained on generated scenario data; hardware validation is still required",
+  "model_name": "XumoTacticSelector",
+  "model_type": "int8_nearest_prototype_classifier",
+  "input_order": [
+    "ir_hard_left",
+    "ir_front_left",
+    "ir_front_middle",
+    "ir_front_right",
+    "ir_hard_right",
+    "last_seen_encoded",
+    "contact_normalized"
+  ],
+  "input_scale": 0.007874015748031496,
+  "input_zero_point": 0,
+  "output_labels": [
+    "SEARCH_LEFT",
+    "SEARCH_RIGHT",
+    "TURN_LEFT",
+    "TURN_RIGHT",
+    "CURVE_LEFT",
+    "CURVE_RIGHT",
+    "ATTACK_LEFT",
+    "ATTACK_RIGHT",
+    "ATTACK",
+    "BREAK_LEFT",
+    "BREAK_RIGHT"
+  ],
+  "prototype_count": 31,
+  "prototypes": [
+    {
+      "label": "SEARCH_LEFT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        -127,
+        1
+      ]
+    },
+    {
+      "label": "SEARCH_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        127,
+        0
+      ]
+    },
+    {
+      "label": "TURN_LEFT",
+      "values_int8": [
+        127,
+        0,
+        0,
+        0,
+        0,
+        -127,
+        1
+      ]
+    },
+    {
+      "label": "TURN_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        0,
+        127,
+        127,
+        1
+      ]
+    },
+    {
+      "label": "CURVE_LEFT",
+      "values_int8": [
+        0,
+        127,
+        0,
+        0,
+        0,
+        -127,
+        0
+      ]
+    },
+    {
+      "label": "CURVE_LEFT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        -127,
+        1
+      ]
+    },
+    {
+      "label": "CURVE_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        127,
+        0,
+        127,
+        1
+      ]
+    },
+    {
+      "label": "CURVE_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        127,
+        2
+      ]
+    },
+    {
+      "label": "ATTACK_LEFT",
+      "values_int8": [
+        0,
+        127,
+        127,
+        0,
+        0,
+        -127,
+        37
+      ]
+    },
+    {
+      "label": "ATTACK_LEFT",
+      "values_int8": [
+        0,
+        0,
+        127,
+        0,
+        0,
+        -127,
+        64
+      ]
+    },
+    {
+      "label": "ATTACK_LEFT",
+      "values_int8": [
+        0,
+        127,
+        0,
+        0,
+        0,
+        -127,
+        65
+      ]
+    },
+    {
+      "label": "ATTACK_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        127,
+        127,
+        0,
+        127,
+        37
+      ]
+    },
+    {
+      "label": "ATTACK_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        127,
+        0,
+        0,
+        127,
+        19
+      ]
+    },
+    {
+      "label": "ATTACK_RIGHT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        127,
+        0,
+        127,
+        20
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        127,
+        0,
+        127,
+        0,
+        0,
+        43
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        127,
+        127,
+        127,
+        0,
+        0,
+        42
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        0,
+        127,
+        0,
+        0,
+        0,
+        29
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        49
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        127,
+        0,
+        0,
+        0,
+        0,
+        33
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        0,
+        0,
+        127,
+        0,
+        0,
+        31
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        127,
+        127,
+        0,
+        0,
+        0,
+        7
+      ]
+    },
+    {
+      "label": "ATTACK",
+      "values_int8": [
+        0,
+        0,
+        127,
+        127,
+        0,
+        0,
+        79
+      ]
+    },
+    {
+      "label": "BREAK_LEFT",
+      "values_int8": [
+        0,
+        127,
+        127,
+        127,
+        127,
+        127,
+        107
+      ]
+    },
+    {
+      "label": "BREAK_LEFT",
+      "values_int8": [
+        0,
+        127,
+        0,
+        127,
+        127,
+        127,
+        105
+      ]
+    },
+    {
+      "label": "BREAK_LEFT",
+      "values_int8": [
+        0,
+        0,
+        127,
+        127,
+        127,
+        127,
+        106
+      ]
+    },
+    {
+      "label": "BREAK_LEFT",
+      "values_int8": [
+        0,
+        0,
+        0,
+        127,
+        127,
+        127,
+        123
+      ]
+    },
+    {
+      "label": "BREAK_RIGHT",
+      "values_int8": [
+        127,
+        127,
+        0,
+        127,
+        0,
+        -127,
+        104
+      ]
+    },
+    {
+      "label": "BREAK_RIGHT",
+      "values_int8": [
+        127,
+        127,
+        127,
+        127,
+        0,
+        -127,
+        108
+      ]
+    },
+    {
+      "label": "BREAK_RIGHT",
+      "values_int8": [
+        127,
+        0,
+        127,
+        127,
+        0,
+        -127,
+        122
+      ]
+    },
+    {
+      "label": "BREAK_RIGHT",
+      "values_int8": [
+        127,
+        127,
+        127,
+        0,
+        0,
+        -127,
+        108
+      ]
+    },
+    {
+      "label": "BREAK_RIGHT",
+      "values_int8": [
+        127,
+        0,
+        127,
+        0,
+        0,
+        -127,
+        96
+      ]
+    }
+  ],
+  "validation": {
+    "examples": 176,
+    "correct": 175,
+    "accuracy": 0.9943181818181818
+  },
+  "safety_contract": {
+    "precondition": "all line sensors confirm black",
+    "model_may_select": "opponent tactics only",
+    "model_may_not_override": [
+      "line-edge escape",
+      "start/stop",
+      "motor limits"
+    ],
+    "fallback": "deterministic IR policy"
+  }
+}
